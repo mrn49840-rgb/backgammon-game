@@ -1,4 +1,4 @@
-import os, html, sqlite3, hashlib, secrets, base64, io, random, math, time, shutil
+import os, html, sqlite3, hashlib, secrets, base64, io, random, math, time, shutil, tempfile
 from operator import mul
 from datetime import datetime, timedelta
 import streamlit as st
@@ -12,8 +12,13 @@ st.set_page_config(page_title="دوتاس | تخته نرد آنلاین", page_
 APP_DIR = os.path.dirname(os.path.abspath(__file__))
 # دیتابیس و فایل تخته در پوشه‌ی محلی ذخیره می‌شوند، نه داخل OneDrive؛
 # همگام‌سازی OneDrive فایل را قفل می‌کرد و همین تخته را کند یا باز نشدنی می‌کرد.
-DATA_DIR = os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "twotas")
-os.makedirs(DATA_DIR, exist_ok=True)
+DATA_DIR = os.environ.get("TWOTAS_DATA") or os.path.join(os.environ.get("LOCALAPPDATA") or os.path.expanduser("~"), "twotas")
+try:
+    os.makedirs(DATA_DIR, exist_ok=True)
+    open(os.path.join(DATA_DIR, ".w"), "w").close()
+except OSError:   # روی بعضی سرورها پوشه‌ی کاربر قابل نوشتن نیست
+    DATA_DIR = os.path.join(tempfile.gettempdir(), "twotas")
+    os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "twotas.db")
 OLD_DB = os.path.join(APP_DIR, "twotas.db")
 if os.path.exists(OLD_DB) and not os.path.exists(DB_PATH):
@@ -392,33 +397,44 @@ THEMES = {
 }
 
 # ======================= تصاویر و حریف‌ها =======================
-IMG = {
-    "hero": "https://lh3.googleusercontent.com/aida-public/AB6AXuBFX1P1BdjdwBVYzKco8Tu_Oy23U7iwjMHwET6qDPx_glR_vAc0chjQ4u6Pn07T2wo35EIT2G1NbGLLGm6FMIyjboZO-U-kFN0kSIfoO0_GtsoCFL-ZV4T-M57oM6FD3PtaJUiQmuJDQDiYV2D_8ZJJRJMhGIQJQ17UWE9tGy9_032ToXNUnLFY0rdPMxz5eoEafD4UM7HUxYhqSWdPZnubIi2zifqYYDP1O4Lp1hs",
-    "tea": "https://lh3.googleusercontent.com/aida-public/AB6AXuBs4KOv-JiokzbyX7mqFwJslqgFg4hNH2VXwImdLsobOlSy7jzICIHaL2J6Ugt5p-NR2_QFiL9ddLd8winngDth-F61A50UO9C5bMNbGsQmwnt4vJsS45idgW07v0Zvj7HafeCmDQJJcklKLxAhFAHAV2YJEUrZzpLDRPmuNPv78K8pSAYbVctWuzN8uf9tzMwLCQcVJv9LJt2ukUb7xA0rDUUcF-Hpt-O3VRgeRDY",
-    "bazaar": "https://lh3.googleusercontent.com/aida-public/AB6AXuD4zPY1q_ZvPx24cNKa_DMubyqglbM1QPJhw1Hggr7pSNubtP_jhWlKz1p9_jSfVurCju_q8xduPysnxgNQPTY_EBbSRBJNKJxm_6ixFGMpwCDW-z8dmfQ3vWrPWUbUouMRbalwsM2QS9OfA9JpLTT6AwNIsKrnO71R8dPBz8z0MVJpfLCbTZYRhFcrpqXIPE6ejp_ksMBuhRJnYi9hS7lxo2t4oAuiKJUltrkJw0Y",
-    "royal": "https://lh3.googleusercontent.com/aida-public/AB6AXuBz98-8pS4GYvyT-bxflYbXql7BQtLN854J_3S9K-L6DkspAO3RO6NcWQf0kRpa-YrTy6zGRaTsrc9r2UP50f9uHWI6W4623Tv1Wkg5ttfdLXoSMSru4KHA2HsubITNOHh96ViyTKPxsClD7eUS9Qat43puGo0-q5lwTnCEzQ_dLUDRb1KGo42NB0dtpcFTMMrVX5jwstBImRsyGz74AyWYLbg-DzFO37q-g_nXWUw",
-    "cup": "https://lh3.googleusercontent.com/aida-public/AB6AXuBiPPPq1a7PCsAHndCMO6mOPUqUgeYbHys4QVYyn4NhT8cjXsayPDZEftmzl2TVWtDjtvB-CzHKGoviIMK-LAabIWxTn-Se1DkmQOtoQOMbCx2VYuCRiOqEzoGdxkCj9gyhMQ0jNEV796deuSkDVbbws3Al6YaAm5xov6vU4DPgeDCGbpUNApFgVBc13acd6uew_TlNfN-xayPDwsfbnEuq5Es8vhdimXHn1ni99s4",
-}
+# هیچ تصویر یا فونتی از اینترنت (گوگل و ...) خوانده نمی‌شود؛ روی گوشی و شبکه‌های محدود هم همیشه دیده می‌شود.
+SCENES = {"hero": ("#1b0f08", "#7a4516", "🎲", 0.2), "tea": ("#2e1708", "#9a5a22", "☕", 0.5),
+          "bazaar": ("#2a1420", "#8a4a2a", "🏮", 0.5), "royal": ("#1c0f34", "#7a46a0", "👑", 0.5),
+          "cup": ("#0b2f22", "#2f8a55", "🏆", 0.5)}
+
+
+def scene(kind):
+    c1, c2, em, pos = SCENES[kind]
+    w, h = 800, 400
+    cx = int(mul(w, pos))
+    pts = "".join(f'<polygon points="{x},{h} {x + 56},{h} {x + 28},{h - 120}" fill="{c2}" fill-opacity="{0.22 if (x // 56) % 2 else 0.12}"/>'
+                  for x in range(0, w, 56))
+    svg = (f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {w} {h}">'
+           f'<defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="{c1}"/><stop offset="1" stop-color="{c2}"/></linearGradient>'
+           f'<radialGradient id="r"><stop offset="0" stop-color="#f59e0b" stop-opacity=".55"/><stop offset="1" stop-color="#f59e0b" stop-opacity="0"/></radialGradient></defs>'
+           f'<rect width="{w}" height="{h}" fill="url(#g)"/>{pts}'
+           f'<circle cx="{cx}" cy="{h // 2}" r="170" fill="url(#r)"/>'
+           f'<text x="{cx}" y="{h // 2 + 55}" font-size="150" text-anchor="middle">{em}</text></svg>')
+    return "data:image/svg+xml;base64," + base64.b64encode(svg.encode("utf-8")).decode()
+
+
+IMG = {k: scene(k) for k in SCENES}
 
 # fee = ورودی (سکه). برد مقابل حریف دارای ورودی = دو برابر ورودی، یعنی سود خالص برابر ورودی.
 OPPS = [
     {"name": "مش رجب", "level": 0, "tag": "مبتدی", "fee": 0, "reward": 100, "emoji": "👴", "table": "chaykhane",
-     "img": "https://lh3.googleusercontent.com/aida-public/AB6AXuCPoZO09rS-yexJqXr5DQG0a0SMCbg2DpLJyhqb1wEznxnQu0ubE7V7zonwVU3VokZGTSdgJWk4n7ZlUfJ20x-F8IDP83DVYGnAStuvprfp06D3Mm_onUwpzCTAuemKw1p2RHcFWV5d9vKEnZOSp01unmQqP6scwZ4r23_OofGOXcHtrqwAYlq-O5iTqvfUwzmGsJ9ARNaztyy9WxEp-YV2vTvONfiifWEItrEjt9E",
      "bio": "یار مبتدی چایخانه؛ بی‌حوصله و کم‌دقت بازی می‌کند."},
     {"name": "ننه خدیجه", "level": 0, "tag": "مبتدی", "fee": 0, "reward": 90, "emoji": "👵", "table": "village",
      "bio": "همیشه دو تا تاس می‌ریزد و بعدش حواسش به گپ‌های محله است."},
     {"name": "نوید تهرانی", "level": 1, "tag": "آسان", "fee": 100, "reward": 200, "emoji": "🧢", "table": "modern",
-     "img": "https://lh3.googleusercontent.com/aida-public/AB6AXuDE6-NgIi09MuC9GwxFkQZIMl2NP3Sjm4PfpLel5U5k-WZdBXzzJPnhgxNdET2QPRVFozzEKpbrjQsuKKR9SwXyxa5QnX3za9dSWceLyi3NTaK_SYjdbp2F-Mf-jbW3T_-WIF26AnlGALvtCBeJd_zJhc35KNcd7uNETbRjZBJnW2ohGBxtnwrlobCPtdAKDQxhf_UkSGC-Wfv4Vrosu7QCGXtxyx5ncR0h1uCL7vs",
      "bio": "بازیکن دوستانه؛ فقط جلو رفتن و زدن مهره را بلد است."},
     {"name": "سامان بندری", "level": 1, "tag": "آسان", "fee": 120, "reward": 240, "emoji": "😎", "table": "modern",
      "bio": "اهل شوخی است و معمولاً مهره‌هایش را همان اول رها می‌کند."},
     {"name": "مهتاب شیرازی", "level": 2, "tag": "متوسط", "fee": 250, "reward": 500, "emoji": "👩", "table": "persian",
-     "img": "https://lh3.googleusercontent.com/aida-public/AB6AXuBDDTLqUVmj8Puqr0Ippq963ZHnigM_T6leXldoxNVG-n1Xzu3va6-IQdDwkC90BozHkhy3fWALUSNIyPbIaokwG5oVukUoF_8btlEcxipEPgy6Ie9XV9ywSEazykIxXA96PNxrWOBxsFLyvk6V5wBMeiP_KwBVeHPuMmicgBChBm_ZjXXvreFb1dIC3av5eGRQT3LyiSrPDZSeesncv6K6rtQqldj8JfnktpHT1W8",
      "bio": "مهره‌هایش را کنار هم می‌چیند و خانه می‌سازد."},
     {"name": "کیانا اصفهانی", "level": 2, "tag": "متوسط", "fee": 300, "reward": 600, "emoji": "🧕", "table": "persian",
      "bio": "با گرفتن نقطه‌های کلیدی، کم‌کم بازی را به دست می‌گیرد."},
     {"name": "استاد خسرو", "level": 3, "tag": "حرفه‌ای", "fee": 500, "reward": 1000, "emoji": "🧔", "table": "royal",
-     "img": "https://lh3.googleusercontent.com/aida-public/AB6AXuDaTz2l4nsM-igUBfsGR3e5XUIKPOP1V-x4OdwwZl98P3RO1bP-g47zFHpyPtVW6gmtJdca8OyWC19Hq_z5gl-mDz6k9cWHkx82dp9uHHrVhIfLtD3eR4YVHbWTE4XeUdibGRFiRoayKXYm6a4XgCUq1fKoaY1TKFGNFKQRce8lbatc85AGZft3NJ1zDAMxOr-_ORHASwQluQ1bKHZ7cU_xLOTzu5JzXEl06mydox8",
      "bio": "استاد نردبازی؛ ریسک را می‌سنجد و غافلگیرت می‌کند."},
     {"name": "شاهرخ ماهر", "level": 3, "tag": "حرفه‌ای", "fee": 600, "reward": 1200, "emoji": "🕴️", "table": "royal",
      "bio": "حریفی که تقریباً هیچ اشتباهی نمی‌کند؛ اگر بردی، واقعاً لیاقتش را داشته‌ای."},
@@ -441,10 +457,11 @@ def prize_cell(o, g, sr, won, done):
     return f"-{fa(o['fee'])}", "ورودی از دست رفت"
 
 
+LV_BG = ["#15542e", "#1d4b5e", "#6b4a10", "#6b1a1a"]
+
+
 def opp_av(o, cls="ph"):
-    if o.get("img"):
-        return f'<img class="{cls}" src="{o["img"]}">'
-    return f'<span class="emo {cls}">{o["emoji"]}</span>'
+    return f'<span class="emo {cls}" style="background:{LV_BG[o["level"]]}">{o["emoji"]}</span>'
 
 
 # ======================= موتور بازی تخته نرد =======================
@@ -583,7 +600,7 @@ def bot_turn(g):
     o = OPPS[g["opp"]]
     a, b, dice = roll_dice()
     g["shown"] = [a, b, -1]
-    emit(g, {"k": "roll", "a": a, "b": b})
+    emit(g, {"k": "roll", "who": -1, "a": a, "b": b})
     g["log"].append(f'{o["name"]} تاس {a} و {b} ریخت.')
     for q, t in bot_plan(g, o["level"], dice):
         hit = apply_move(g, -1, q, t)
@@ -608,7 +625,7 @@ def end_turn(g):
 def roll_player(g):
     a, b, g["dice"] = roll_dice()
     g["shown"] = [a, b, 1]
-    emit(g, {"k": "roll", "a": a, "b": b})
+    emit(g, {"k": "roll", "who": 1, "a": a, "b": b})
     g["log"].append(f"تو تاس {a} و {b} ریختی.")
     if not player_options(g):
         g["log"].append("حرکتی نداری و نوبت رد شد.")
@@ -652,13 +669,21 @@ html,body{margin:0;background:transparent;overflow:hidden;font-family:Tahoma,san
 #w{position:relative;width:100%}
 svg{width:100%;height:auto;display:block;filter:drop-shadow(0 18px 28px rgba(0,0,0,.6))}
 #roll{position:absolute;left:44.5%;top:50%;transform:translate(-50%,-50%);padding:14px 30px;font-size:19px;font-weight:800;border:0;border-radius:999px;background:#f59e0b;color:#1a1412;cursor:pointer;box-shadow:0 8px 26px rgba(245,158,11,.55);font-family:inherit}
-</style></head><body><div id="w">
+#bd{position:relative}
+svg{touch-action:manipulation}
+#hud{display:flex;justify-content:center;align-items:center;gap:12px;padding:8px 0 4px;min-height:56px}
+.hl{color:#d8c3ad;font-size:15px;font-weight:700}
+.hd{width:46px;height:46px;border-radius:12px;background:#fffdf7;color:#1a1412;font-size:28px;font-weight:800;line-height:46px;text-align:center;border:2px solid #f59e0b;box-shadow:0 4px 10px rgba(0,0,0,.4)}
+.hd.bot{background:#3d2314;color:#ffc174}
+@media (max-width:600px){#roll{padding:10px 18px;font-size:15px}}
+</style></head><body><div id="w"><div id="bd">
 <svg id="sv" viewBox="0 0 1100 640" xmlns="http://www.w3.org/2000/svg"></svg>
 <button id="roll" style="display:none">🎲 ریختن تاس</button></div>
+<div id="hud"></div></div>
 <script>
 var NS='http://www.w3.org/2000/svg';
 var sv=document.getElementById('sv'),rb=document.getElementById('roll'),W=document.getElementById('w');
-var S=null,L=null,TH=null,gid=null,lastSeq=0,busy=false,sel=null,nonce=Date.now(),AC=null,DG=null,diceVal=null;
+var S=null,L=null,TH=null,gid=null,lastSeq=0,busy=false,sel=null,nonce=Date.now(),AC=null,DG=null,diceVal=null,diceWho=1;
 function send(t,d){window.parent.postMessage(Object.assign({isStreamlitMessage:true,type:t},d||{}),'\u002a');}
 function fit(){send('streamlit:setFrameHeight',{height:Math.ceil(W.getBoundingClientRect().height)+4});}
 function wait(ms){return new Promise(function(r){setTimeout(r,ms);});}
@@ -676,8 +701,9 @@ function chk(cx,cy,w,par){var g=el('g',{},par);
   el('circle',{cx:cx,cy:cy,r:16,fill:'none',stroke:w?TH.ck2:TH.accent,'stroke-opacity':.45,'stroke-width':2},g);
   el('circle',{cx:cx-7,cy:cy-8,r:7,fill:'#ffffff','fill-opacity':w?.55:.18},g);return g;}
 var PIP={1:[[32,32]],2:[[16,16],[48,48]],3:[[16,16],[32,32],[48,48]],4:[[16,16],[48,16],[16,48],[48,48]],5:[[16,16],[48,16],[32,32],[16,48],[48,48]],6:[[16,16],[16,32],[16,48],[48,16],[48,32],[48,48]]};
-function dieG(v,x,y,rot,par){var g=el('g',{transform:'translate('+x+','+y+') rotate('+rot+' 32 32)'},par);el('rect',{width:64,height:64,rx:12,fill:'#fffdf7',stroke:TH.accent,'stroke-width':2},g);PIP[v].forEach(function(p){el('circle',{cx:p[0],cy:p[1],r:5.5,fill:'#1a1412'},g);});return g;}
-function redrawDice(){if(!DG){return;}DG.innerHTML='';if(diceVal){dieG(diceVal[0],404,262,-8,DG);dieG(diceVal[1],500,262,9,DG);}}
+function dieG(v,x,y,rot,par){var bot=diceWho===-1;var g=el('g',{transform:'translate('+x+','+y+') rotate('+rot+' 42 42) scale(1.3125)'},par);el('rect',{x:3,y:5,width:64,height:64,rx:12,fill:'#000','fill-opacity':.35},g);el('rect',{width:64,height:64,rx:12,fill:bot?'#3d2314':'#fffdf7',stroke:TH.accent,'stroke-width':2},g);PIP[v].forEach(function(p){el('circle',{cx:p[0],cy:p[1],r:6,fill:bot?'#ffc174':'#1a1412'},g);});return g;}
+function hudSet(){var h=document.getElementById('hud');if(!h){return;}if(!diceVal){h.innerHTML='';return;}var c=diceWho===-1?' bot':'';h.innerHTML='<span class="hl">'+(diceWho===-1?'تاس حریف':'تاس تو')+'</span><span class="hd'+c+'">'+diceVal[0]+'</span><span class="hd'+c+'">'+diceVal[1]+'</span>';}
+function redrawDice(){if(!DG){return;}DG.innerHTML='';hudSet();if(diceVal&&!(S&&S.canRoll&&!busy)){dieG(diceVal[0],397,278,-8,DG);dieG(diceVal[1],499,278,9,DG);}}
 function updateRoll(){rb.style.display=(S&&S.canRoll&&!busy)?'block':'none';}
 function draw(){
   sv.innerHTML='';
@@ -725,7 +751,7 @@ function draw(){
 function beep(f,dur,type){try{if(!AC){AC=new (window.AudioContext||window.webkitAudioContext)();}if(AC.state==='suspended'){AC.resume();}var o=AC.createOscillator(),g=AC.createGain();o.type=type||'square';o.frequency.value=f;g.gain.setValueAtTime(.12,AC.currentTime);g.gain.exponentialRampToValueAtTime(.001,AC.currentTime+dur);o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+dur);}catch(e){}}
 function lift(s,q){if(q===25){L.bar[String(s)]-=1;}else{L.b[ix(s,q)]-=s;}}
 function land(s,t){if(t<=0){L.off[String(s)]+=1;return false;}var i=ix(s,t),hit=L.b[i]===-s;if(hit){L.b[i]=0;L.bar[String(-s)]+=1;}L.b[i]+=s;return hit;}
-async function tumble(a,b){
+async function tumble(a,b,who){diceWho=who;
   for(var i=0;i<12;i++){diceVal=[1+Math.floor(Math.random()×6),1+Math.floor(Math.random()×6)];redrawDice();beep(180+i×22,.05,'triangle');await wait(65);}
   diceVal=[a,b];redrawDice();beep(520,.14,'sine');await wait(250);
 }
@@ -754,18 +780,18 @@ function fly(e){
 async function play(evs){
   for(var i=0;i<evs.length;i++){
     var e=evs[i];
-    if(e.k==='roll'){await tumble(e.a,e.b);}
+    if(e.k==='roll'){await tumble(e.a,e.b,e.who);}
     else if(e.k==='mv'){await fly(e);await wait(140);}
   }
 }
 function onRender(s){
   S=s;TH=s.th;
-  if(s.gid!==gid){gid=s.gid;lastSeq=s.seq;L=state2L(s);busy=false;sel=null;diceVal=s.shown?s.shown.slice(0,2):null;draw();fit();return;}
+  if(s.gid!==gid){gid=s.gid;lastSeq=s.seq;L=state2L(s);busy=false;sel=null;diceVal=s.shown?s.shown.slice(0,2):null;diceWho=s.shown?s.shown[2]:1;draw();fit();return;}
   var evs=(s.ev||[]).filter(function(e){return e.n>lastSeq;});
   lastSeq=s.seq;sel=null;
-  if(!evs.length){L=state2L(s);diceVal=s.shown?s.shown.slice(0,2):null;busy=false;draw();fit();return;}
+  if(!evs.length){L=state2L(s);diceVal=s.shown?s.shown.slice(0,2):null;diceWho=s.shown?s.shown[2]:1;busy=false;draw();fit();return;}
   busy=true;draw();
-  play(evs).then(function(){busy=false;L=state2L(S);diceVal=S.shown?S.shown.slice(0,2):null;draw();fit();});
+  play(evs).then(function(){busy=false;L=state2L(S);diceVal=S.shown?S.shown.slice(0,2):null;diceWho=S.shown?S.shown[2]:1;draw();fit();});
 }
 sv.addEventListener('click',function(e){
   if(busy||!S){return;}
@@ -839,9 +865,8 @@ def wheel_html(idx, animate, text):
 # ======================= استایل =======================
 CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Vazirmatn:wght@400;500;700;800&display=swap');
 :root{--card:#261a13;--bd:#4a3222;--inset:#160f0c;--pri:#f59e0b;--pril:#ffc174;--mut:#d8c3ad;--out:#a08e7a;--txt:#ede0dc;color-scheme:dark}
-html,body,.stApp,.stApp p,.stApp span,.stApp label,.stApp button,.stApp input,.stApp h1,.stApp h2,.stApp h3,.stApp small{font-family:'Vazirmatn',sans-serif!important}
+html,body,.stApp,.stApp p,.stApp span,.stApp label,.stApp button,.stApp input,.stApp h1,.stApp h2,.stApp h3,.stApp small{font-family:Vazirmatn,Vazir,IRANSans,Tahoma,'Segoe UI','Noto Sans Arabic','Noto Naskh Arabic',system-ui,sans-serif!important}
 .stApp{background:#181210;color:var(--txt);direction:rtl;background-image:radial-gradient(ellipse at 50% -10%,rgba(245,158,11,.12),transparent 55%)}
 .stApp p,.stApp label,.stApp li,.stApp h1,.stApp h2,.stApp h3,.stApp h4,
 [data-testid="stWidgetLabel"] p,[data-testid="stMarkdownContainer"] p{color:var(--txt)}
@@ -934,10 +959,26 @@ div[role="radiogroup"] label p{color:var(--mut)}
 .lv0{background:#15542e;color:#96d5a3}.lv1{background:#1d4b5e;color:#9ad4ee}.lv2{background:#6b4a10;color:#ffc174}.lv3{background:#6b1a1a;color:#ffb4ab}
 .opp.l0{border-top:4px solid #3fa05c}.opp.l1{border-top:4px solid #4aa3c8}.opp.l2{border-top:4px solid #f59e0b}.opp.l3{border-top:4px solid #d9423a}
 .boardwrap{background:#130d0b;border-radius:20px;padding:10px;border:1px solid var(--bd)}
+.stApp{overflow-x:hidden}
+.topbar{display:flex;align-items:center;justify-content:space-between;gap:10px;margin:2px 0 10px}
+.topbar .chip{min-width:0}
+.row{flex-wrap:wrap}
+div[role="radiogroup"]{overflow-x:auto;scrollbar-width:none;max-width:100%}
+div[role="radiogroup"]::-webkit-scrollbar{display:none}
+div[role="radiogroup"] label{white-space:nowrap;flex:0 0 auto}
 @media (max-width:768px){
   .block-container{padding:.6rem .6rem 2rem!important}
   [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important;gap:.5rem!important}
   [data-testid="stHorizontalBlock"]>div{min-width:100%!important;flex:1 1 100%!important}
+  @@GRID@@{min-width:calc(50% - .5rem)!important;flex:1 1 calc(50% - .5rem)!important}
+  .st-key-topnav [data-testid="stHorizontalBlock"]{flex-wrap:wrap!important}
+  .st-key-topnav [data-testid="stHorizontalBlock"]>div:nth-child(1){min-width:100%!important;flex:1 1 100%!important}
+  .st-key-topnav [data-testid="stHorizontalBlock"]>div:nth-child(n+2){min-width:calc(50% - .5rem)!important;flex:1 1 calc(50% - .5rem)!important}
+  .chip .nm{display:none}
+  .logo small{display:none}
+  .tcard .img{height:90px}
+  .opp{padding:12px 8px}
+  .opp h3{font-size:15px}
   div[role="radiogroup"]{overflow-x:auto;max-width:100%}
   .hero{padding:24px 18px}.hero h1{font-size:28px}.hero h2{font-size:22px}
   .logo b{font-size:18px}.chip b{font-size:12px}
@@ -946,6 +987,7 @@ div[role="radiogroup"] label p{color:var(--mut)}
   .card{padding:14px}
 }
 </style>"""
+CSS = CSS.replace("@@GRID@@", ",".join(f'.st-key-grid2x{i} [data-testid="stHorizontalBlock"]>div' for i in range(1, 13)))
 st.markdown(CSS, unsafe_allow_html=True)
 
 
@@ -961,6 +1003,20 @@ def stars(o):
 
 
 HANDS = lambda x: f"{fa(x)} دست"
+GRID = [0]
+
+
+def kcontainer(key):
+    try:
+        return st.container(key=key)
+    except TypeError:   # نسخه‌های قدیمی‌تر استریم‌لیت
+        return st.container()
+
+
+def grid_cols(n):
+    GRID[0] += 1
+    with kcontainer(f"grid2x{GRID[0]}"):
+        return st.columns(n)
 
 
 # ======================= راه‌اندازی و نشست =======================
@@ -1122,15 +1178,15 @@ kind, mrow = my_state(me["id"])
 room = f"m-{mrow['id']}" if kind == "match" else "lobby"
 PAGES = ["لابی", "شروع بازی", "میز بازی", "گروه‌ها", "رده‌بندی", "پروفایل من"] + \
         (["ادمین"] if os.environ.get("ADMIN_PASSWORD") else [])
-h1, h2, h3, h4, h5 = st.columns([1.4, 4.7, 1.2, 2.3, 0.7])
-h1.markdown('<div class="logo"><span class="lg">🎲</span><div><b>دوتاس</b><small>2TAS GAMING</small></div></div>',
-            unsafe_allow_html=True)
-page = h2.radio("منو", PAGES, horizontal=True, key="nav", label_visibility="collapsed")
-with h3.popover("💬 چت"):
+st.markdown('<div class="topbar"><div class="logo"><span class="lg">🎲</span><div><b>دوتاس</b><small>2TAS GAMING</small></div></div>'
+            f'<div class="chip">{avatar(me)}<div class="nm"><b>{esc(me["name"])}</b><small>@{esc(me["username"])}</small></div>'
+            f'<span class="coinp">🪙 {fa(me["coins"])}</span></div></div>', unsafe_allow_html=True)
+with kcontainer("topnav"):
+    n1, n2, n3 = st.columns([6, 1.2, 0.9])
+page = n1.radio("منو", PAGES, horizontal=True, key="nav", label_visibility="collapsed")
+with n2.popover("💬 چت"):
     chat_box(room)
-h4.markdown(f'<div class="chip">{avatar(me)}<div><b>{esc(me["name"])}</b><small>@{esc(me["username"])}</small></div>'
-            f'<span class="coinp">🪙 {fa(me["coins"])}</span></div>', unsafe_allow_html=True)
-h5.button("خروج", on_click=logout)
+n3.button("خروج", on_click=logout)
 if "flash" in st.session_state:
     st.error(st.session_state.pop("flash"))
 
@@ -1158,7 +1214,7 @@ def lobby():
              ("🪙", "میز بازار بزرگ", "bazaar", "حریف آنلاین واقعی · ورودی ۱۵۰ تا ۱۰۸۰ سکه بر اساس تعداد دست", "ورود به بازار", "on"),
              ("👑", "میز شاهانه", "royal", "رقابت سنگین با حریف آنلاین · جایزه‌ی بزرگ‌تر", "چالش در میز شاهانه", "on"),
              ("🏆", "جام هفتگی دوتاس", "cup", "مسابقه‌ی هفتگی با جوایز نقدی. به‌زودی فعال می‌شود.", "", "")]
-    for col, (ic, name, key, desc, btn, mode) in zip(st.columns(4), cards):
+    for col, (ic, name, key, desc, btn, mode) in zip(grid_cols(4), cards):
         with col:
             st.markdown(f'<div class="card tcard"><div class="img" style="background-image:url({IMG[key]})"></div>'
                         f'<div class="tb"><h3>{ic} {name}</h3><p class="muted">{desc}</p></div></div>', unsafe_allow_html=True)
@@ -1227,7 +1283,7 @@ def queue_page():
     with t1:
         st.markdown("### حریفت را انتخاب کن (از مبتدی تا حرفه‌ای)")
         for start in range(0, len(OPPS), 4):
-            cols = st.columns(4)
+            cols = grid_cols(4)
             for col, i in zip(cols, range(start, min(start + 4, len(OPPS)))):
                 o = OPPS[i]
                 with col:
@@ -1432,3 +1488,4 @@ def admin():
 
 {"لابی": lobby, "شروع بازی": queue_page, "میز بازی": table, "گروه‌ها": groups_page,
  "رده‌بندی": board, "پروفایل من": profile, "ادمین": admin}[page]()
+
